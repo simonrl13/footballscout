@@ -27,12 +27,12 @@ def client(monkeypatch):
 
 def test_page_and_its_files_are_served_with_the_page_csp(client):
     for path, kind in [("/", "text/html"), ("/static/app.mjs", "text/javascript"), ("/static/render.mjs", "text/javascript"),
-                       ("/static/style.css", "text/css")]:
+                       ("/static/style.css", "text/css"), ("/static/fonts/BarlowCondensed-Bold.ttf", "font/ttf")]:
         r = client.get(path)
         assert r.status_code == 200 and r.headers["content-type"].startswith(kind), path
         assert r.headers["Content-Security-Policy"] == main.PAGE_CSP, path
         assert r.headers["X-Content-Type-Options"] == "nosniff"
-    assert "script-src 'self';" in main.PAGE_CSP and "unsafe" not in main.PAGE_CSP and "http" not in main.PAGE_CSP
+    assert "script-src 'self';" in main.PAGE_CSP and "font-src 'self';" in main.PAGE_CSP and "unsafe" not in main.PAGE_CSP and "http" not in main.PAGE_CSP
     assert client.get("/players/search").headers["Content-Security-Policy"] == main.CSP  # the API keeps its strict CSP
 
 
@@ -85,11 +85,20 @@ def test_phone_basics():
     viewport = re.search(r'<meta name="viewport" content="([^"]+)"', PAGE).group(1)
     assert "width=device-width" in viewport and "viewport-fit=cover" in viewport
     assert "user-scalable" not in viewport and "maximum-scale" not in viewport  # zoom stays available
-    assert re.search(r"textarea\s*{[^}]*font:\s*16px", CSS)  # iOS doesn't zoom into the field
+    assert re.search(r"textarea\s*{[^}]*font:[^;]*\b(1[6-9]|[2-9]\d)px", CSS)  # 16px or more: iOS doesn't zoom in
     assert "min-height: 44px" in CSS  # touch targets
     assert not re.search(r"(?<!max-)width:\s*(\d{4,}|[4-9]\d\d)px", CSS)  # no fixed widths wider than a phone
     assert "@media (hover: hover) and (pointer: fine)" in CSS and "prefers-reduced-motion" in CSS
     assert ":hover" not in CSS.split("@media (hover: hover) and (pointer: fine)")[0]  # hover only where it exists
+
+
+def test_fonts_are_self_hosted_with_their_licences():
+    fonts = STATIC / "fonts"
+    assert sorted(p.name for p in fonts.glob("*.ttf")) == ["BarlowCondensed-Bold.ttf", "CourierPrime-Bold.ttf",
+                                                          "CourierPrime-Regular.ttf"]
+    assert all("SIL Open Font License" in (fonts / f).read_text(encoding="utf-8")
+               for f in ("OFL-BarlowCondensed.txt", "OFL-CourierPrime.txt"))
+    assert sorted(re.findall(r'url\("([^"]+)"\)', CSS)) == sorted(f"/static/fonts/{p.name}" for p in fonts.glob("*.ttf"))
 
 
 def test_page_texts():

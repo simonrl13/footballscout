@@ -168,7 +168,7 @@ function element(doc, parent, tag, className, text) {
   return el;
 }
 
-// One row of the agent's work. A tool row starts pending; finish(ms, failed) adds its time.
+// One row of the research log. A tool row starts pending; finish(ms, failed) adds its time.
 export function renderStep(doc, container, { title, input, detail, done, failed }) {
   const item = element(doc, container, "li", failed ? "failed" : done ? "done" : "pending");
   element(doc, item, "span", input ? "step-title tool" : "step-title", title);
@@ -183,6 +183,15 @@ export function renderStep(doc, container, { title, input, detail, done, failed 
   };
 }
 
+// The stamp on the notes: VERIFIED when every number was found in the tool results, CHECKED when some came from the
+// question or Scout's fixed facts. Empty when the answer has no number from a tool.
+export function stamp(doc, el, { verified, total }) {
+  el.replaceChildren();
+  if (!verified) return;
+  element(doc, el, "b", "", verified === total ? "Verified" : "Checked");
+  element(doc, el, "span", "", `${verified} of ${total} ${total === 1 ? "number" : "numbers"} found in tool output`);
+}
+
 // Axis ticks from 0 to just above `max`, at a 1, 2, 2.5 or 5 × 10^n step (at most 5 intervals)
 export function axisTicks(max) {
   const power = 10 ** Math.floor(Math.log10(max / 5));
@@ -192,10 +201,44 @@ export function axisTicks(max) {
 
 const euros = (m) => `€${m.toFixed(1)}m`;
 
-// One row per player on a shared axis: the 80% interval as a band, today's value and the forecast as markers. All
-// figures are the API's `forecasts` (read from the database), never parsed from the answer. The plot itself is hidden
-// from screen readers because every value in it is also text.
-export function renderForecasts(doc, container, forecasts) {
+export function initials(name) {
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words.at(-1)[0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
+}
+
+// Where a detailed position sits on a pitch 68 wide and 105 long, attacking upwards; the broad position otherwise
+const SPOTS = {
+  Goalkeeper: [34, 98], "Centre-Back": [34, 86], "Left-Back": [9, 80], "Right-Back": [59, 80],
+  "Defensive Midfield": [34, 69], "Central Midfield": [34, 57], "Left Midfield": [9, 54], "Right Midfield": [59, 54],
+  "Attacking Midfield": [34, 41], "Left Winger": [11, 30], "Right Winger": [57, 30], "Second Striker": [34, 26],
+  "Centre-Forward": [34, 15], Defender: [34, 84], Midfield: [34, 55], Attack: [34, 20],
+};
+export const pitchSpot = (detailed, broad) => SPOTS[detailed] ?? SPOTS[broad] ?? null;
+
+const SVG = "http://www.w3.org/2000/svg";
+const PITCH = "M0 52.5H68M13.84 0V16.5H54.16V0M24.84 0V5.5H43.16V0M13.84 105V88.5H54.16V105M24.84 105V99.5H43.16V105"
+  + "M26.7 16.5a9.15 9.15 0 0 0 14.6 0M26.7 88.5a9.15 9.15 0 0 1 14.6 0";
+
+function svg(doc, parent, tag, attrs) {
+  const el = parent.appendChild(doc.createElementNS(SVG, tag));
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function miniPitch(doc, parent, spot) {
+  const root = svg(doc, parent, "svg", { class: "pitch", viewBox: "-2 -2 72 109", "aria-hidden": "true" });
+  const g = svg(doc, root, "g", { fill: "none", stroke: "currentColor", "stroke-width": ".8" });
+  svg(doc, g, "rect", { width: 68, height: 105 });
+  svg(doc, g, "path", { d: PITCH });
+  svg(doc, g, "circle", { cx: 34, cy: 52.5, r: 9.15 });
+  if (spot) svg(doc, root, "circle", { class: "spot", cx: spot[0], cy: spot[1], r: 4.6 });
+}
+
+// One player file per forecast: the card (initials, name, position on a pitch, age, club, league) and the valuation
+// (today, the forecast as a tag, the 80% interval as a band on an axis shared by every player). All figures are the
+// API's `forecasts` (read from the database), never parsed from the answer. Plot marks are hidden from screen readers
+// because every value in them is also text.
+export function renderPlayers(doc, container, forecasts) {
   container.replaceChildren();
   const values = forecasts.map((p) => ({ now: p.market_value_eur_m, ...p.forecast.implied_value_eur_m }));
   const ticks = axisTicks(Math.max(...values.flatMap((v) => [v.now, v.predicted, v.high ?? 0]), 0.1));
@@ -203,20 +246,33 @@ export function renderForecasts(doc, container, forecasts) {
   forecasts.forEach((p, i) => {
     const { now, predicted, low, high } = values[i];
     const pct = p.forecast.predicted_change_pct;
-    const row = element(doc, container, "div", "player");
-    element(doc, row, "h3", "", p.name);
-    element(doc, row, "p", "muted", `${p.club} · ${p.league}`);
-    const facts = element(doc, row, "dl", "facts");
-    const fact = (className, label, value, extra) => {
-      const group = element(doc, facts, "div", className);
+    const entry = element(doc, container, "article", "entry");
+    const card = element(doc, entry, "div", "card");
+    const photo = element(doc, card, "div", "photo line");
+    photo.setAttribute("aria-hidden", "true");
+    element(doc, photo, "b", "", initials(p.name));
+    element(doc, card, "h2", "line", p.name);
+    const fields = element(doc, card, "dl", "fields");
+    for (const [label, value] of [["Position", p.detailed_position ?? p.position], ["Age", String(p.age)],
+      ["Club", p.club], ["League", p.league]]) {
+      const row = element(doc, fields, "div", "line");
+      element(doc, row, "dt", "", label);
+      element(doc, row, "dd", "", value ?? "unknown");
+    }
+    miniPitch(doc, element(doc, card, "div", "where line"), pitchSpot(p.detailed_position, p.position));
+    const value = element(doc, entry, "div", "valuation");
+    element(doc, value, "h3", "line", "Valuation");
+    const facts = element(doc, value, "dl", "facts");
+    const fact = (className, label, text, extra) => {
+      const group = element(doc, facts, "div", `${className} line`);
       element(doc, group, "dt", "", label);
-      const dd = element(doc, group, "dd", "", value);
+      const dd = element(doc, group, "dd", "", text);
       if (extra) element(doc, dd, "span", "change", extra);
     };
-    fact("is-now", "Today", euros(now));
-    fact("is-next", "In 12 months", euros(predicted), `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(1)}%`);
+    fact("is-now", "Value today", euros(now));
+    fact("is-next", "In 12 months (model)", euros(predicted), `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(1)}%`);
     if (low != null) fact("is-range", "80% interval", `${euros(low)} to ${euros(high)}`);
-    const plot = element(doc, row, "div", "plot");
+    const plot = element(doc, value, "div", "plot line");
     plot.setAttribute("aria-hidden", "true");
     for (const t of ticks) element(doc, plot, "i", "tick").style.left = `${at(t)}%`;
     if (low != null) {
@@ -227,11 +283,12 @@ export function renderForecasts(doc, container, forecasts) {
     element(doc, plot, "i", "now").style.left = `${at(now)}%`;
     const next = element(doc, plot, "i", "next");
     next.style.left = `${at(predicted)}%`;
-    next.style.setProperty("--travel", `${at(now) - at(predicted)}`);  // the dot starts at today's value
+    next.style.setProperty("--travel", `${at(now) - at(predicted)}`);  // the marker starts at today's value
+    const axis = element(doc, value, "div", "axis line");
+    axis.setAttribute("aria-hidden", "true");
+    for (const t of ticks) element(doc, axis, "span", "", `€${t}m`).style.left = `${at(t)}%`;
   });
-  const axis = element(doc, container, "div", "axis");
-  axis.setAttribute("aria-hidden", "true");
-  for (const t of ticks) element(doc, axis, "span", "", `€${t}m`).style.left = `${at(t)}%`;
+  element(doc, container, "p", "fine line", "Model output. Today's values are Transfermarkt crowd estimates, not transfer fees.");
 }
 
 // Sources from structured fields: "[wiki n] Player, Wikipedia revision of DATE · page history"

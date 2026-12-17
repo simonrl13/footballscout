@@ -159,8 +159,12 @@ instance recycling.
 - **Demo page (`GET /`, files under `/static`):** one static page in plain HTML, CSS and JavaScript (no framework,
   no new dependencies). What it adds and how it is protected:
   - Its own CSP: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self';
-    base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. No inline scripts, styles or event handlers, and
-    nothing third-party (no CDN, no web fonts); the API routes keep their stricter CSP. Checked in a real browser:
+    font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. No inline scripts, styles or event
+    handlers, and nothing third-party (no CDN, no font service); the API routes keep their stricter CSP.
+  - `font-src 'self'` (added 2026-12-17 for the scouting-report design): two open-licence fonts (Barlow Condensed,
+    Courier Prime; SIL OFL 1.1) served from `/static/fonts`, unmodified files from Google's fonts repository with
+    their SHA-256 and licences in `scout/api/static/fonts/`. Font files are parsed by the browser, so they are part of
+    the supply chain: replace them only from the same source, and check the hashes. Checked in a real browser:
     no CSP violations.
   - Model output is rendered as text nodes only; the only elements built from an answer are `p`, `ul`, `li`,
     `strong`, `span` and `table`/`tr`/`th`/`td` (paragraphs, bullets, bold, verified numbers, tables). No `innerHTML` or other HTML sinks (a test fails on any). In a real browser an

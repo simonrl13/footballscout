@@ -1,7 +1,8 @@
-// Demo page wiring: the question form, the /ask stream, the agent's steps, the forecast chart and the limit messages.
+// Demo page wiring: the question form, the /ask stream, the scouting report (player file, notes, research log, stamp)
+// and the limit messages.
 import {
   TOOL_LABELS, WAKE_TEXT, answerFooter, checkSummary, formatDate, limitMessage, questionProblem, renderBody,
-  renderForecasts, renderSources, renderStep, sseParser, wakeWatch,
+  renderPlayers, renderSources, renderStep, sseParser, stamp, wakeWatch,
 } from "./render.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -9,9 +10,10 @@ const page = $("page");
 const form = $("ask");
 const input = $("question");
 const status = $("status");
-const forecast = $("forecast");
+const players = $("players");
+const notes = $("notes");
 const answer = $("answer");
-const work = $("work");
+const log = $("log");
 const steps = $("steps");
 const buttons = document.querySelectorAll("button");
 
@@ -29,44 +31,58 @@ function addParagraph(parent, className, text) {
   p.className = className;
   p.textContent = text;
   parent.appendChild(p);
+  return p;
 }
 
 function addStep(step) {
   lastStep = renderStep(document, steps, step);
-  work.hidden = false;
+}
+
+// The file fills in line by line, then the stamp lands (style.css; reduced motion: no movement, no delay)
+function fillIn(stampEl) {
+  const lines = [...document.querySelectorAll("#players .line, #answer > *, #answer .body > *")];
+  lines.forEach((el, i) => {
+    el.classList.add("fill");
+    el.style.setProperty("--i", Math.min(i, 16));
+  });
+  stampEl.style.setProperty("--i", Math.min(lines.length, 16) + 3);
 }
 
 function showMessage(text, kind) {
   answer.replaceChildren();
-  answer.className = `card ${kind}`;
-  addParagraph(answer, "", text);
-  answer.hidden = false;
+  addParagraph(answer, kind, text);
+  $("stamp").hidden = true;
+  notes.hidden = false;
+  $("doc").textContent = "Scouting report";
 }
 
 function showAnswer(event) {
   const seconds = (performance.now() - started) / 1000;
   if (event.forecasts?.length) {
-    renderForecasts(document, $("players"), event.forecasts);
-    forecast.hidden = false;
+    renderPlayers(document, players, event.forecasts);
+    players.hidden = false;
+    $("ref").textContent = event.forecasts.length === 1
+      ? `Player no. ${event.forecasts[0].player_id} · 12-month outlook` : `${event.forecasts.length} players · 12-month outlook`;
   }
   answer.replaceChildren();
-  answer.className = "card";
   const body = document.createElement("div");
   body.className = "body";
   const count = renderBody(document, body, event.body ?? event.text, new Set(event.verified));
-  const summary = checkSummary(count);
-  if (summary) addParagraph(answer, "verified", summary);
   answer.appendChild(body);
   if (event.sources?.length) {
     addParagraph(answer, "sources-title", "Sources (Wikipedia, public text, not model output)");
     renderSources(document, answer, event.sources);
-    addParagraph(answer, "muted", "Wikipedia text is available under CC BY-SA 4.0.");
+    addParagraph(answer, "fine", "Wikipedia text is available under CC BY-SA 4.0.");
   }
-  if (event.notice) addParagraph(answer, "notice", event.notice);
-  addParagraph(answer, "cost", answerFooter(event.cost_usd, seconds));
+  if (event.notice) addParagraph(answer, "fine notice", event.notice);
+  const summary = checkSummary(count);
+  stamp(document, $("stamp"), count);
+  $("stamp").hidden = !summary;
   if (!steps.children.length) addStep({ title: "No tools needed", done: true });
   if (summary) addStep({ title: "Checked every number", detail: `${count.verified} of ${count.total} found in the tool results`, done: true });
-  answer.hidden = false;
+  $("cost").textContent = answerFooter(event.cost_usd, seconds);
+  notes.hidden = false;
+  fillIn($("stamp"));
 }
 
 function onEvent(event) {
@@ -78,7 +94,7 @@ function onEvent(event) {
     lastStep?.finish(event.ms, event.type === "tool_error");
     setStatus(event.type === "tool_error" ? "Retrying a lookup…" : "Reading the results…");
   } else if (event.type === "retry") {
-    setStatus("Rewriting the answer…");
+    setStatus("Rewriting the notes…");
     addStep({ title: "Draft rejected", detail: "It failed the number or source check, so the agent rewrites it", failed: true });
   } else if (event.type === "answer") {
     showAnswer(event);
@@ -91,13 +107,16 @@ async function ask(question) {
   const focused = document.activeElement;  // disabling a focused button drops keyboard focus: put back at the end
   for (const b of buttons) b.disabled = true;
   page.classList.add("asked", "busy");
-  answer.hidden = true;
-  forecast.hidden = true;
-  work.hidden = true;
+  $("doc").textContent = "Scouting report";
+  $("ref").textContent = "Researching…";
+  players.hidden = true;
+  notes.hidden = true;
+  log.hidden = false;
   steps.replaceChildren();
+  $("cost").textContent = "";
   lastStep = null;
   started = performance.now();
-  setStatus("Thinking…");
+  setStatus("Opening the file…");
   wake.restart();
   try {
     const response = await fetch("/ask", {
@@ -113,13 +132,14 @@ async function ask(question) {
       if (done) break;
       parse(value);
     }
-    if (answer.hidden) showMessage("The connection dropped. Please try again.", "error");
+    if (notes.hidden) showMessage("The connection dropped. Please try again.", "error");
   } catch {
     showMessage("The connection dropped. Please try again.", "error");
   } finally {
     wake.stop();
     setStatus("");
     page.classList.remove("busy");
+    if ($("ref").textContent === "Researching…") $("ref").textContent = "12-month outlook";
     for (const b of buttons) b.disabled = false;
     if (document.activeElement === document.body) focused?.focus({ preventScroll: true });
   }
@@ -133,7 +153,12 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   if ($("send").disabled) return;
   const problem = questionProblem(input.value);
-  if (problem) return showMessage(problem, "error");  // never sent: the API would answer 422
+  if (problem) {  // never sent: the API would answer 422
+    page.classList.add("asked");
+    log.hidden = true;
+    players.hidden = true;
+    return showMessage(problem, "error");
+  }
   ask(input.value.trim());
 });
 

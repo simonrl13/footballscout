@@ -4,7 +4,7 @@ import { mock, test } from "node:test";
 
 import {
   MAX_LEN, WAKE_MS, WAKE_TEXT, answerFooter, axisTicks, checkSummary, limitMessage, questionProblem, renderBody,
-  renderForecasts, renderSources, renderStep, safeSourceUrl, sseParser, wakeWatch,
+  renderPlayers, renderSources, renderStep, initials, pitchSpot, stamp, safeSourceUrl, sseParser, wakeWatch,
 } from "../../scout/api/static/render.mjs";
 
 // A minimal document: elements record their tag, attributes and children; text nodes hold raw strings.
@@ -16,7 +16,7 @@ function fakeDocument() {
     appendChild(child) { this.children.push(child); return child; },
     setAttribute(name, value) { this.attrs[name] = value; },
   });
-  return { createElement: element, createTextNode: (text) => ({ text }) };
+  return { createElement: element, createElementNS: (ns, tag) => element(tag), createTextNode: (text) => ({ text }) };
 }
 
 function tags(node, out = new Set()) {
@@ -86,19 +86,39 @@ test("a Markdown table becomes a table whose cells are text", () => {
   assert.ok(!tags(root).has("b"));
 });
 
-test("the forecast chart places today, the forecast and the interval on one axis", () => {
+test("each player file holds the card, the pitch spot and the valuation on one axis", () => {
   const doc = fakeDocument();
   const root = doc.createElement("div");
-  const player = (now, predicted, low, high) => ({ name: "<b>X</b>", club: "C", league: "L", market_value_eur_m: now,
+  const player = (name, now, predicted, low, high) => ({ player_id: 1, name, club: "C", league: "L", age: 23.1,
+    position: "Midfield", detailed_position: "Attacking Midfield", market_value_eur_m: now,
     forecast: { predicted_change_pct: -18.6, implied_value_eur_m: { predicted, low, high } } });
-  renderForecasts(doc, root, [player(100, 81.4, 59.1, 120.5), player(2, 2.5, null, null)]);
+  renderPlayers(doc, root, [player("<b>Florian</b> Wirtz", 100, 81.4, 59.1, 120.5), player("Pedri", 2, 2.5, null, null)]);
   assert.deepEqual(axisTicks(120.5), [0, 25, 50, 75, 100, 125]);
   assert.deepEqual(axisTicks(0.3), [0, 0.1, 0.2, 0.3]);
   const [band, ...others] = byClass(root, "band");
   assert.equal(others.length, 0);  // no interval, no band
   assert.equal(band.style.left, `${(59.1 / 125) * 100}%`);
   assert.equal(byClass(root, "now")[0].style.left, "80%");
-  assert.ok(text(root).includes("€59.1m to €120.5m") && text(root).includes("−18.6%") && text(root).includes("<b>X</b>"));
+  const all = text(root);
+  assert.ok(all.includes("€59.1m to €120.5m") && all.includes("−18.6%") && all.includes("<b>Florian</b> Wirtz"));
+  assert.ok(all.includes("Attacking Midfield") && all.includes("23.1"));
+  assert.deepEqual(byClass(root, "photo").map(text), ["<W", "PE"]);  // initials, as text
+  assert.equal(byClass(root, "spot").length, 2);
+  assert.deepEqual(pitchSpot("Centre-Forward", "Attack"), [34, 15]);
+  assert.deepEqual(pitchSpot(null, "Defender"), [34, 84]);
+  assert.equal(pitchSpot(null, null), null);
+  assert.equal(initials("Vinicius Junior"), "VJ");
+});
+
+test("the stamp says Verified only when every number came from the tools", () => {
+  const doc = fakeDocument();
+  const el = doc.createElement("p");
+  stamp(doc, el, { verified: 17, total: 17 });
+  assert.equal(text(el), "Verified17 of 17 numbers found in tool output");
+  stamp(doc, el, { verified: 11, total: 12 });
+  assert.equal(text(el), "Checked11 of 12 numbers found in tool output");
+  stamp(doc, el, { verified: 0, total: 3 });
+  assert.equal(text(el), "");
 });
 
 test("a step shows the tool, its input as text and its time", () => {
