@@ -162,13 +162,18 @@ instance recycling.
     base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. No inline scripts, styles or event handlers, and
     nothing third-party (no CDN, no web fonts); the API routes keep their stricter CSP. Checked in a real browser:
     no CSP violations.
-  - Model output is rendered as text nodes only; the only elements built from an answer are `p`, `ul`, `li` and
-    `strong` (paragraphs, bullets, bold). No `innerHTML` or other HTML sinks (a test fails on any). In a real browser an
+  - Model output is rendered as text nodes only; the only elements built from an answer are `p`, `ul`, `li`,
+    `strong`, `span` and `table`/`tr`/`th`/`td` (paragraphs, bullets, bold, verified numbers, tables). No `innerHTML` or other HTML sinks (a test fails on any). In a real browser an
     answer containing `<img onerror>` and `<script>` showed as text and created no element.
   - Source links are built only from the answer event's structured `sources`, never from answer text, and only to
     `https://*.wikipedia.org` with no user, password or port (`en.wikipedia.org`, `en.m.wikipedia.org`). The bare
     `wikipedia.org` is rejected: it serves only the portal, never a revision. Anything else is shown without a link;
     links carry `rel="noopener noreferrer"`.
+  - The `/ask` stream also carries, for display only: each tool's time, a `retry` event when a draft fails a check (the
+    rejected draft is never sent), the numbers found in this turn's tool results (`verified`) and the stored forecasts
+    of the players the answer gives a forecast for (`forecasts`, at most 5, read with `scout_reader`, never parsed
+    from the answer). "Verified" means the number appears in the tool results, not that the sentence describes it
+    correctly (see Known limitations). Tool inputs, which the model writes, are shown as text nodes too.
   - No cookies, no `localStorage` or `sessionStorage`, no analytics. Questions outside 3–500 characters aren't sent;
     the API validates them again.
   - Static files touch neither the database nor the model, so they aren't rate-limited; `/meta` (the data date, read

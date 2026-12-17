@@ -3,15 +3,16 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 import {
-  MAX_LEN, WAKE_MS, WAKE_TEXT, limitMessage, questionProblem, renderBody, renderSources, safeSourceUrl, sseParser,
-  wakeWatch,
+  MAX_LEN, WAKE_MS, WAKE_TEXT, answerFooter, axisTicks, checkSummary, limitMessage, questionProblem, renderBody,
+  renderForecasts, renderSources, renderStep, safeSourceUrl, sseParser, wakeWatch,
 } from "../../scout/api/static/render.mjs";
 
 // A minimal document: elements record their tag, attributes and children; text nodes hold raw strings.
 // If anything parsed HTML, a tag outside the expected ones would appear in the tree.
 function fakeDocument() {
   const element = (tag) => ({
-    tag, attrs: {}, children: [],
+    tag, attrs: {}, children: [], style: { setProperty(name, value) { this[name] = value; } },
+    replaceChildren() { this.children = []; },
     appendChild(child) { this.children.push(child); return child; },
     setAttribute(name, value) { this.attrs[name] = value; },
   });
@@ -49,6 +50,65 @@ test("bullets and bold use only p, ul, li and strong", () => {
   assert.equal(text(p.children[1]), "-18.6%");
   assert.equal(ul.tag, "ul");
   assert.deepEqual(ul.children.map(text), ["Value: EUR 100.0m", "Age: 23.1"]);
+});
+
+function byClass(node, name, out = []) {
+  if (node.attrs?.class?.split(" ").includes(name)) out.push(node);
+  for (const child of node.children ?? []) byClass(child, name, out);
+  return out;
+}
+
+test("only numbers the server verified are marked; refs and list markers don't count", () => {
+  const doc = fakeDocument();
+  const root = doc.createElement("div");
+  const body = "Not €300 million.\n\n1. **-18.6%** from EUR 100.0m on 12 June 2026 [wiki 1]";
+  const count = renderBody(doc, root, body, new Set(["18.6", "100.0", "12", "2026", "1"]));
+  assert.deepEqual(byClass(root, "num").map(text), ["-18.6%", "100.0m", "12 June 2026"]);
+  assert.deepEqual(count, { verified: 3, total: 4 });
+  assert.equal(text(root), "Not €300 million.1. -18.6% from EUR 100.0m on 12 June 2026 [wiki 1]");  // no text lost
+  assert.match(checkSummary(count), /^3 of 4 numbers verified against tool output; the rest/);
+  assert.equal(checkSummary({ verified: 0, total: 1 }), "");
+  assert.equal(checkSummary({ verified: 3, total: 3 }), "All 3 numbers were verified against tool output");
+  assert.equal(answerFooter(0.000818, 5.26), "This answer cost US$0.0008 and took 5.3 s");
+});
+
+test("a Markdown table becomes a table whose cells are text", () => {
+  const doc = fakeDocument();
+  const root = doc.createElement("div");
+  const body = "| | Musiala | <b>Wirtz</b> |\n|---|:---:|---|\n| Change | **-32.6%** | -18.6% |\n\nAfter\n- a\n  - b";
+  const count = renderBody(doc, root, body, new Set(["32.6", "18.6"]));
+  const [table, p, ul] = root.children;
+  assert.deepEqual(table.children.map((r) => r.children.map((c) => `${c.tag}:${text(c)}`)),
+    [["td:", "th:Musiala", "th:<b>Wirtz</b>"], ["th:Change", "td:-32.6%", "td:-18.6%"]]);
+  assert.equal(text(p), "After");
+  assert.deepEqual(ul.children.map((li) => li.attrs.class), [undefined, "sub"]);
+  assert.equal(count.verified, 2);
+  assert.ok(!tags(root).has("b"));
+});
+
+test("the forecast chart places today, the forecast and the interval on one axis", () => {
+  const doc = fakeDocument();
+  const root = doc.createElement("div");
+  const player = (now, predicted, low, high) => ({ name: "<b>X</b>", club: "C", league: "L", market_value_eur_m: now,
+    forecast: { predicted_change_pct: -18.6, implied_value_eur_m: { predicted, low, high } } });
+  renderForecasts(doc, root, [player(100, 81.4, 59.1, 120.5), player(2, 2.5, null, null)]);
+  assert.deepEqual(axisTicks(120.5), [0, 25, 50, 75, 100, 125]);
+  assert.deepEqual(axisTicks(0.3), [0, 0.1, 0.2, 0.3]);
+  const [band, ...others] = byClass(root, "band");
+  assert.equal(others.length, 0);  // no interval, no band
+  assert.equal(band.style.left, `${(59.1 / 125) * 100}%`);
+  assert.equal(byClass(root, "now")[0].style.left, "80%");
+  assert.ok(text(root).includes("€59.1m to €120.5m") && text(root).includes("−18.6%") && text(root).includes("<b>X</b>"));
+});
+
+test("a step shows the tool, its input as text and its time", () => {
+  const doc = fakeDocument();
+  const root = doc.createElement("ol");
+  const step = renderStep(doc, root, { title: "search_players", input: { name: "<img src=x>", limit: 5 } });
+  assert.equal(root.children[0].attrs.class, "pending");
+  step.finish(30, false);
+  assert.equal(root.children[0].attrs.class, "done");
+  assert.equal(text(root), "search_players30 msname: <img src=x> · limit: 5");
 });
 
 test("source links: only https Wikipedia language or mobile subdomains", () => {

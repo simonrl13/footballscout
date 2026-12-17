@@ -1,6 +1,6 @@
 /* Tokens: the owner's portfolio palette, dark by default. Contrast (WCAG AA, computed 2026-10-22): paper on ink
    14.04 / 11.40 (dark / light), paper-dim on ink 8.12 / 6.06, brass on ink 4.74 / 4.56. Brass is used only on ink,
-   input borders use paper-dim (line is 1.75:1, too faint for a field boundary), green is never used for text. */
+   input borders use paper-dim (line is 1.75:1, too faint for a field boundary), --ok (verified numbers) 8.67 / 5.32 on surface. */
 :root {
   --ink: #0F1A2B;
   --surface: #16233A;
@@ -8,17 +8,22 @@
   --paper-dim: #A6B2C2;
   --line: #35435C;
   --brass: #B8763E;
+  --band: #6E5138; /* 80% interval: brass mixed into surface, a fill only */
+  --ok: #7FD1A6;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 48px;
   --radius: 8px;
   --text-sm: 14px;
   --text-md: 16px;
   --text-lg: 20px;
   --text-xl: 28px;
+  --text-hero: clamp(32px, 5vw, 56px);
+  --mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ease-out: cubic-bezier(.22, 1, .36, 1);
 }
@@ -31,6 +36,8 @@
     --paper-dim: #46546B;
     --line: #C1B49B;
     --brass: #975526;
+    --band: #C9A283;
+    --ok: #1D6144;
   }
 }
 
@@ -50,32 +57,46 @@ body {
 }
 
 .page {
-  max-width: 680px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: var(--space-5) max(var(--space-4), env(safe-area-inset-right, 0px))
+  padding: max(var(--space-4), env(safe-area-inset-top, 0px)) max(var(--space-4), env(safe-area-inset-right, 0px))
            calc(var(--space-6) + env(safe-area-inset-bottom, 0px)) max(var(--space-4), env(safe-area-inset-left, 0px));
-  padding-top: max(var(--space-5), env(safe-area-inset-top, 0px));
 }
 
-h1 { font-size: var(--text-xl); line-height: 1.2; margin: 0 0 var(--space-2); }
-p { margin: 0 0 var(--space-3); }
-.lede { color: var(--paper); }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { max-width: 18ch; font-size: var(--text-hero); line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+h2 { font-size: var(--text-md); line-height: 1.3; }
+h3 { font-size: var(--text-lg); line-height: 1.3; }
 .muted { color: var(--paper-dim); font-size: var(--text-sm); }
-.label { color: var(--brass); font-size: var(--text-sm); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; margin-bottom: var(--space-1); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Header: a hero before the first question, a slim bar after it */
+.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
+.brand { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); font-weight: 700; }
+.live { color: var(--paper-dim); font-size: var(--text-sm); text-align: right; }
+.live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--space-2); border-radius: 50%; background: var(--ok); }
+h1 { margin: clamp(32px, 9vh, 96px) 0 var(--space-4); }
+.lede { max-width: 62ch; margin-bottom: var(--space-6); font-size: clamp(16px, 1.6vw, 20px); }
+.asked .lede { display: none; }
+.asked h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* kept for screen readers */
+.asked form { margin-top: var(--space-3); }
 
 textarea {
   display: block;
   width: 100%;
-  min-height: 88px;
-  padding: var(--space-3);
+  min-height: 76px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--paper-dim);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--paper);
-  font: 16px/1.4 var(--font); /* 16px: iOS doesn't zoom into the field */
+  font: 16px/1.4 var(--font); /* 16px at least: iOS doesn't zoom into the field */
   resize: vertical;
+  field-sizing: content; /* a long question grows the field instead of being cut */
 }
+textarea::placeholder { color: var(--paper-dim); opacity: 1; }
+.asked textarea { min-height: 60px; }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-2) 0 var(--space-4); }
 
@@ -92,7 +113,7 @@ button:disabled { opacity: .6; cursor: progress; }
 
 #send {
   min-height: 44px;
-  min-width: 88px;
+  min-width: 104px;
   padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius);
@@ -101,11 +122,13 @@ button:disabled { opacity: .6; cursor: progress; }
   font-weight: 600;
 }
 
-.examples { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
-.examples p { width: 100%; margin: 0; }
+.examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
 .chip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   min-height: 44px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--paper-dim);
   border-radius: var(--radius);
   background: transparent;
@@ -113,40 +136,112 @@ button:disabled { opacity: .6; cursor: progress; }
   font-size: var(--text-sm);
   text-align: left;
 }
+.kind { color: var(--brass); font-weight: 600; }
 
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 a { color: var(--paper); text-underline-offset: 3px; }
 
-@media (hover: hover) and (pointer: fine) {
-  .chip:hover { background: var(--surface); }
-  #send:hover { opacity: .9; }
-  a:hover { text-decoration-thickness: 2px; } /* not brass: links also sit on surface, where brass is under 4.5:1 */
-}
+/* While the agent works: what it's doing, large, beside its steps; the examples come back with the answer */
+.status { font-size: var(--text-xl); font-weight: 600; line-height: 1.3; }
+.status:empty { position: absolute; }
+.busy .result { min-height: 420px; align-content: start; }
+.busy .examples { display: none; }
 
-.status { min-height: 1.5em; color: var(--paper-dim); font-size: var(--text-sm); }
-
-.answer {
+/* Result: the forecast and the answer, with the agent's work beside them (below them on phones) */
+.result { display: grid; gap: var(--space-5); }
+.asked .result { margin: var(--space-5) 0 var(--space-6); }
+.main { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.card {
   padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--surface);
   overflow-wrap: anywhere;
-  animation: appear 160ms var(--ease-out);
+  animation: appear 240ms var(--ease-out);
 }
-.answer ul { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
-.answer li { margin-bottom: var(--space-1); }
-.answer.error, .answer.declined { color: var(--paper); }
-.sources-title { margin-top: var(--space-4); font-weight: 600; font-size: var(--text-sm); }
-.answer .muted { margin-top: var(--space-2); }
-.notice { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); color: var(--paper-dim); font-size: var(--text-sm); }
 
-footer { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--paper-dim); font-size: var(--text-sm); }
+.player { margin-top: var(--space-4); }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: var(--space-3) 0 var(--space-4); }
+.facts dt { display: flex; align-items: center; gap: var(--space-2); color: var(--paper-dim); font-size: var(--text-sm); }
+.facts dt::before { content: ""; flex: none; }
+.facts dd { margin: 0; font-size: var(--text-xl); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.change { margin-left: var(--space-2); font-size: var(--text-md); }
+.is-range dd { font-size: var(--text-lg); line-height: 35px; }
+
+/* The same marks in the labels and in the plot, so the labels are the legend */
+.now, .is-now dt::before { width: 4px; height: 24px; border-radius: 2px; background: var(--paper); }
+.is-now dt::before { height: 14px; }
+.next, .is-next dt::before { width: 18px; height: 18px; border: 2px solid var(--surface); border-radius: 50%; background: var(--brass); }
+.is-next dt::before { width: 14px; height: 14px; border: 0; }
+.band, .is-range dt::before { height: 20px; border-radius: 4px; background: var(--band); }
+.is-range dt::before { width: 22px; height: 12px; }
+
+.plot { position: relative; height: 44px; margin: 0 14px; container-type: inline-size; }
+.plot > * { position: absolute; top: 50%; }
+.tick { top: 0; width: 1px; height: 100%; background: var(--line); }
+.band { translate: 0 -50%; transform-origin: center; animation: spread 600ms var(--ease-out) 120ms backwards; }
+.now { translate: -50% -50%; }
+.next { translate: -50% -50%; animation: travel 700ms var(--ease-out) 200ms backwards; }
+.axis { position: relative; height: 24px; margin: 0 14px var(--space-3); color: var(--paper-dim); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.axis span { position: absolute; white-space: nowrap; translate: -50% 0; }
+.axis span:last-child { translate: -70% 0; }
+
+.body { font-size: 17px; line-height: 1.6; }
+.body p, .body ul { margin: 0 0 var(--space-3); }
+.card ul { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
+.card li { margin-bottom: var(--space-1); }
+.card li.sub { margin-left: var(--space-5); list-style-type: circle; }
+.card table { width: 100%; margin: 0 0 var(--space-4); border-collapse: collapse; font-size: var(--text-md); line-height: 1.5; }
+.card th, .card td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.card th { font-weight: 600; }
+.verified { margin-bottom: var(--space-3); color: var(--ok); font-size: var(--text-sm); font-weight: 600; }
+.verified::before { content: "✓ " / ""; }
+.num { color: var(--ok); font-weight: 600; white-space: nowrap; }
+.num::after { content: "✓" / ""; margin-left: 1px; font-size: .65em; vertical-align: super; line-height: 0; }
+.sources-title { margin: var(--space-4) 0 var(--space-1); font-weight: 600; font-size: var(--text-sm); }
+.notice, .cost { color: var(--paper-dim); font-size: var(--text-sm); }
+.notice { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.cost { margin-top: var(--space-1); font-variant-numeric: tabular-nums; }
+
+.work ol { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.work li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-3);
+  padding: 0 0 var(--space-4) 28px;
+  animation: appear 240ms var(--ease-out);
+}
+.work li::before { content: "✓" / "done"; position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); color: var(--ok); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+.work li.pending::before { content: "" / "running"; box-shadow: inset 0 0 0 2px var(--brass); }
+.work li.failed::before { content: "!" / "failed"; color: var(--paper); }
+.work li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 26px; bottom: 2px; width: 2px; background: var(--line); }
+.step-title { font-size: var(--text-sm); font-weight: 600; line-height: 24px; }
+.tool { font-family: var(--mono); }
+.step-time { color: var(--paper-dim); font-size: var(--text-sm); line-height: 24px; font-variant-numeric: tabular-nums; }
+.step-detail { grid-column: 1 / -1; color: var(--paper-dim); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+footer { display: grid; gap: var(--space-2); margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--paper-dim); font-size: var(--text-sm); }
 footer a { color: var(--paper-dim); }
 
+@media (width >= 900px) {
+  .result { grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-6); }
+  .card { padding: var(--space-5); }
+  .body { font-size: 18px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover { background: var(--surface); }
+  .chip:hover .kind { color: var(--paper); } /* brass is under 4.5:1 on surface */
+  #send:hover { opacity: .9; }
+  a:hover { text-decoration-thickness: 2px; }
+}
+
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes spread { from { opacity: 0; transform: scaleX(.6); } }
+@keyframes travel { from { transform: translateX(calc(var(--travel) * 1cqw)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .answer { animation: none; }
+  .band, .next { animation: none; }
   button { transition: none; }
   button:active { transform: none; }
 }

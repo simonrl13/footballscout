@@ -95,4 +95,5 @@ def test_phone_basics():
 def test_page_texts():
     assert "Market values are crowd estimates, not transfer fees." in PAGE
     examples = re.findall(r"data-example>([^<]+)<", PAGE)
+    assert "Live demo" in PAGE and "production" not in PAGE.lower()
     assert len(examples) == 4 and all(3 <= len(q) <= 500 for q in examples)
