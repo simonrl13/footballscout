@@ -396,8 +396,11 @@ limit **$10/month** (owner, Anthropic Console), GCP budget alert at **$1** (owne
 - **Reminders:**
   - [ ] **2026-11-02:** the `pip-audit` ignores in CI expire (SECURITY.md "Dependency exceptions"): bump certifi,
     pillow and virtualenv, or review and re-date them. CI fails from 2026-11-03 until then.
-  - [ ] **Due 2026-12-15:** decide before the GCP trial ends (2027-01-01) whether to upgrade the billing account with
-    hard caps, or to replace the live demo with a static page and the walkthrough video.
+  - [x] **Decided 2026-12-17 (owner): the live demo stays up, with no end date.** Billing account upgraded to paid the
+    same day, with hard caps. The trial would have ended about 2027-01-14 per the console (not 2027-01-01, as written
+    here before). Kept: the US$0.50/day app cap and the US$10/month Anthropic limit.
+  - [ ] Owner, in the console or Cloud Shell: R$25/month Cloud Run spend cap; R$5/month alert on the project; Artifact
+    Registry cleanup policy (last 2 images); old Cloud Run revisions deleted; old secret versions disabled.
 
 ### M8: keyword vs vector vs hybrid retrieval (plan approved 2026-10-29; branch `m8/hybrid-retrieval`)
 

@@ -16,8 +16,6 @@ Limits: 5 questions per minute and 20 per day per connection (UTC day). The sear
 
 Market values are crowd estimates from Transfermarkt, not transfer fees. Answers are AI-generated, every number is checked against the tool results before release, and Wikipedia claims link to the exact revision used.
 
-The demo runs until 1 January 2027. After that, see the walkthrough video.
-
 ## Status
 - [x] **M1** — data pipeline rebuilt to the SPEC, point-in-time features with leakage tests, baselines, test-set gate, reproducibility, DB roles, security gates
 - [x] **M2** — MLflow tracking, validation-only tuning pass, 80% prediction intervals (split-conformal), excluded-share report (a Guardian client was built in M2 and removed in M3; nothing was ever fetched)
