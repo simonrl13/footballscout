@@ -34,8 +34,9 @@ from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from scout.agent import tools
-from scout.agent.numbers import contradictions, unsupported
+from scout.agent.numbers import LIST_MARKER, NUMBER, PERCENT_AFTER, contradictions, numbers, unsupported
 from scout.text.extract import prices
+from scout.text.fold import fold
 
 DAILY_CAP_USD = 0.50
 MAX_STEPS = 6
@@ -110,6 +111,26 @@ def source_list(used: dict) -> list[dict]:
              "history_url": p["page_history"]} for n, p in used.items()]
 
 
+def sourced_numbers(claims: str, tool_texts: list[str]) -> list[str]:
+    """The numbers of a released answer found in this turn's tool results. The others passed the number check through
+    the question or the fixed facts in SYSTEM, so the demo page doesn't mark them as found in tool output."""
+    missing = set(unsupported(claims, tool_texts))
+    return sorted(set(numbers(LIST_MARKER.sub("", claims))) - missing)
+
+
+def forecast_players(body: str, seen: dict[int, tuple[str, float | None]]) -> list[int]:
+    """Players whose forecast the answer gives: named (or the turn's only player) with their predicted change quoted as
+    a percentage. In order of mention; the demo page charts these. `seen`: player_id -> (name, predicted change in %)
+    from this turn's tool results."""
+    text, found = fold(body), []
+    percents = [m.group() for m in NUMBER.finditer(body) if PERCENT_AFTER.match(body, m.end())]  # not "14 June"
+    for pid, (name, pct) in seen.items():
+        at = text.find(fold(name).split()[-1])
+        if (at >= 0 or len(seen) == 1) and pct is not None and any(not unsupported(n, [str(abs(pct))]) for n in percents):
+            found.append((at, pid))
+    return [pid for _, pid in sorted(found)]
+
+
 def cost_usd(model: str, usage: dict) -> float:
     read, write = usage.get("cache_read_input_tokens") or 0, usage.get("cache_creation_input_tokens") or 0
     pin, pout = prices(model, usage.get("input_tokens", 0) + read + write)  # KeyError without a price: the cap needs one
@@ -159,13 +180,14 @@ def _blocks(content: list[dict]) -> list[dict]:
 
 def run(question: str, client, tracer, db, model: str | None = None, use_cache: bool | None = None,
         tools_off: frozenset = frozenset()) -> Iterator[dict]:
-    """Answer one question. Yields events: tool_call, tool_error, then exactly one of answer | refused | blocked.
+    """Answer one question. Yields events: tool_call then tool_result or tool_error (with the tool's time in ms),
+    retry (a draft failed the checks), then exactly one of answer | refused | blocked.
     tools_off: tool names withheld from the model (experiments, e.g. the agent without search_text)."""
     model = model or os.environ["AGENT_MODEL"]
     use_cache = os.environ.get("AGENT_CACHE", "false").lower() == "true" if use_cache is None else use_cache
     cid = str(uuid.uuid4())
     messages = [{"role": "user", "content": question}]
-    sources, retried, total, citations = [SYSTEM, question], False, 0.0, {}
+    sources, retried, total, citations, seen = [SYSTEM, question], False, 0.0, {}, {}
     for step in range(MAX_STEPS):
         if tracer.spent_today() >= DAILY_CAP_USD:
             yield {"type": "refused", "conversation_id": cid, "text": "The daily spending limit has been reached. Please try again tomorrow."}
@@ -195,13 +217,19 @@ def run(question: str, client, tracer, db, model: str | None = None, use_cache: 
                 if b["type"] != "tool_use":
                     continue
                 yield {"type": "tool_call", "name": b["name"], "input": b["input"]}
+                t0, event = time.perf_counter(), "tool_result"
                 try:
                     if b["name"] in tools_off:
                         raise KeyError(b["name"])
                     out, is_error = tools.run_tool(db, b["name"], b["input"]), False
                 except (KeyError, ValidationError) as e:
                     out, is_error = {"error": f"invalid tool call: {type(e).__name__}: {str(e)[:300]}"}, True
-                    yield {"type": "tool_error", "name": b["name"]}
+                    event = "tool_error"
+                yield {"type": event, "name": b["name"], "ms": round((time.perf_counter() - t0) * 1000)}
+                for p in out.get("players", [out]):
+                    change = p.get("forecast", p).get("predicted_change_pct")
+                    if change is not None:
+                        seen[p["player_id"]] = (p["name"], change)
                 for p in out.get("passages", []):  # number Wikipedia passages across the whole turn
                     citations[len(citations) + 1] = p
                     p["ref"] = f"wiki {len(citations)}"
@@ -222,7 +250,9 @@ def run(question: str, client, tracer, db, model: str | None = None, use_cache: 
         if not bad and not cite and not wrong:
             # text: body + sources footer (evals, CLI); body + sources: the same, structured, for the demo page
             yield {"type": "answer", "conversation_id": cid, "text": shown + sources_footer(shown, used), "body": shown,
-                   "sources": source_list(used), "cost_usd": round(total, 6), "citations": len(used)}
+                   "sources": source_list(used), "cost_usd": round(total, 6), "citations": len(used),
+                   "sourced": sourced_numbers(REF.sub("", shown), sources[2:]),
+                   "players": forecast_players(shown, seen)}
             return
         action, feedback = "blocked" if retried else "retried", []
         if bad:
@@ -243,6 +273,7 @@ def run(question: str, client, tracer, db, model: str | None = None, use_cache: 
                            "not showing one. Please rephrase or ask about specific players."}
             return
         retried = True
+        yield {"type": "retry"}
         messages.append({"role": "user", "content": " ".join(feedback)})
     yield {"type": "refused", "conversation_id": cid, "text": "I couldn't finish within the allowed number of steps."}
 

@@ -14,7 +14,7 @@ The first request after a quiet period takes about 20 seconds while the server w
 
 Limits: 5 questions per minute and 20 per day per connection (UTC day). The search and data endpoints are free to use within their own limits.
 
-Market values are crowd estimates from Transfermarkt, not transfer fees. Answers are AI-generated, every number is checked against the tool results before release, and Wikipedia claims link to the exact revision used.
+Market values are crowd estimates from Transfermarkt, not transfer fees. Answers are AI-generated, every number is checked before release (the "Sourced" stamp means every number came from tool output, not that the forecast is right), and Wikipedia claims link to the exact revision used.
 
 ## Status
 - [x] **M1** — data pipeline rebuilt to the SPEC, point-in-time features with leakage tests, baselines, test-set gate, reproducibility, DB roles, security gates
