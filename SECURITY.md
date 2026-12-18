@@ -167,17 +167,17 @@ instance recycling.
     the supply chain: replace them only from the same source, and check the hashes. Checked in a real browser:
     no CSP violations.
   - Model output is rendered as text nodes only; the only elements built from an answer are `p`, `ul`, `li`,
-    `strong`, `span` and `table`/`tr`/`th`/`td` (paragraphs, bullets, bold, verified numbers, tables). No `innerHTML` or other HTML sinks (a test fails on any). In a real browser an
+    `strong`, `span` and `table`/`tr`/`th`/`td` (paragraphs, bullets, bold, numbers found in tool output, tables). No `innerHTML` or other HTML sinks (a test fails on any). In a real browser an
     answer containing `<img onerror>` and `<script>` showed as text and created no element.
   - Source links are built only from the answer event's structured `sources`, never from answer text, and only to
     `https://*.wikipedia.org` with no user, password or port (`en.wikipedia.org`, `en.m.wikipedia.org`). The bare
     `wikipedia.org` is rejected: it serves only the portal, never a revision. Anything else is shown without a link;
     links carry `rel="noopener noreferrer"`.
   - The `/ask` stream also carries, for display only: each tool's time, a `retry` event when a draft fails a check (the
-    rejected draft is never sent), the numbers found in this turn's tool results (`verified`) and the stored forecasts
+    rejected draft is never sent), the numbers found in this turn's tool results (`sourced`) and the stored forecasts
     of the players the answer gives a forecast for (`forecasts`, at most 5, read with `scout_reader`, never parsed
-    from the answer). "Verified" means the number appears in the tool results, not that the sentence describes it
-    correctly (see Known limitations). Tool inputs, which the model writes, are shown as text nodes too.
+    from the answer). The page's "Sourced" stamp means every number appears in the tool results, not that the forecast
+    is right or that the sentence describes the number correctly; it is deliberately not called "verified" (see Known limitations). Tool inputs, which the model writes, are shown as text nodes too.
   - No cookies, no `localStorage` or `sessionStorage`, no analytics. Questions outside 3–500 characters aren't sent;
     the API validates them again.
   - Static files touch neither the database nor the model, so they aren't rate-limited; `/meta` (the data date, read
@@ -269,6 +269,14 @@ Bumped on 2026-11-21 for advisories published 2026-11-12 and 2026-11-13 (the run
 tornado 6.6 → 6.6.1 (local, via jupyter; CVE-2026-126347, open redirect; released 2026-11-09) was bumped on 2026-11-24,
 once the two-week rule allowed it (2026-11-23). It is the only lockfile change; `pip-audit` is clean on the runtime set and
 on all groups.
+
+Bumped on 2026-12-18, the newest release at least two weeks old (the runtime set is unaffected; `pip-audit` is clean on it and
+on all groups; full test suite passes):
+
+| Package (group, via) | From → to (released) | Advisories fixed |
+|---|---|---|
+| filelock (dev, via virtualenv) | 4.2.1 → 4.3.2 (2026-11-27; 4.3.3 was too new) | 30 |
+| mlflow, mlflow-skinny, mlflow-tracing (local, direct) | 3.17.2 → 3.18.0 (2026-11-03) | 1. **Migrates the tracking store:** schema `dc11669786a5` → `f4a9b2c7d1e6`. Tested on a copy only (188 runs before and after); the real store has not been migrated. The first MLflow call on 3.18.0 migrates it, so back up first with the commands below |
 
 **Migrating the MLflow tracking store to 3.17.2.** Schema `b7e2c1a4d9f3` → `dc11669786a5`: 6 new, empty tables; no table
 dropped; no existing row changed. Tested on 2026-11-07 on copies of the store (187 runs), which kept their rows and read and wrote

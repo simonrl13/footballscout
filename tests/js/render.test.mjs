@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 import {
-  MAX_LEN, WAKE_MS, WAKE_TEXT, answerFooter, axisTicks, checkSummary, limitMessage, questionProblem, renderBody,
+  MAX_LEN, WAKE_MS, WAKE_TEXT, answerFooter, axisTicks, limitMessage, questionProblem, renderBody,
   renderPlayers, renderSources, renderStep, initials, pitchSpot, stamp, safeSourceUrl, sseParser, wakeWatch,
 } from "../../scout/api/static/render.mjs";
 
@@ -58,17 +58,14 @@ function byClass(node, name, out = []) {
   return out;
 }
 
-test("only numbers the server verified are marked; refs and list markers don't count", () => {
+test("only numbers the server found in tool output are marked; refs and list markers don't count", () => {
   const doc = fakeDocument();
   const root = doc.createElement("div");
   const body = "Not €300 million.\n\n1. **-18.6%** from EUR 100.0m on 12 June 2026 [wiki 1]";
   const count = renderBody(doc, root, body, new Set(["18.6", "100.0", "12", "2026", "1"]));
   assert.deepEqual(byClass(root, "num").map(text), ["-18.6%", "100.0m", "12 June 2026"]);
-  assert.deepEqual(count, { verified: 3, total: 4 });
+  assert.deepEqual(count, { sourced: 3, total: 4 });
   assert.equal(text(root), "Not €300 million.1. -18.6% from EUR 100.0m on 12 June 2026 [wiki 1]");  // no text lost
-  assert.match(checkSummary(count), /^3 of 4 numbers verified against tool output; the rest/);
-  assert.equal(checkSummary({ verified: 0, total: 1 }), "");
-  assert.equal(checkSummary({ verified: 3, total: 3 }), "All 3 numbers were verified against tool output");
   assert.equal(answerFooter(0.000818, 5.26), "This answer cost US$0.0008 and took 5.3 s");
 });
 
@@ -82,7 +79,7 @@ test("a Markdown table becomes a table whose cells are text", () => {
     [["td:", "th:Musiala", "th:<b>Wirtz</b>"], ["th:Change", "td:-32.6%", "td:-18.6%"]]);
   assert.equal(text(p), "After");
   assert.deepEqual(ul.children.map((li) => li.attrs.class), [undefined, "sub"]);
-  assert.equal(count.verified, 2);
+  assert.equal(count.sourced, 2);
   assert.ok(!tags(root).has("b"));
 });
 
@@ -110,14 +107,14 @@ test("each player file holds the card, the pitch spot and the valuation on one a
   assert.equal(initials("Vinicius Junior"), "VJ");
 });
 
-test("the stamp says Verified only when every number came from the tools", () => {
+test("the stamp says Sourced only when every number came from the tools", () => {
   const doc = fakeDocument();
   const el = doc.createElement("p");
-  stamp(doc, el, { verified: 17, total: 17 });
-  assert.equal(text(el), "Verified17 of 17 numbers found in tool output");
-  stamp(doc, el, { verified: 11, total: 12 });
+  stamp(doc, el, { sourced: 17, total: 17 });
+  assert.equal(text(el), "Sourced17 of 17 numbers found in tool output");
+  stamp(doc, el, { sourced: 11, total: 12 });
   assert.equal(text(el), "Checked11 of 12 numbers found in tool output");
-  stamp(doc, el, { verified: 0, total: 3 });
+  stamp(doc, el, { sourced: 0, total: 3 });
   assert.equal(text(el), "");
 });
 

@@ -111,9 +111,9 @@ def source_list(used: dict) -> list[dict]:
              "history_url": p["page_history"]} for n, p in used.items()]
 
 
-def verified_numbers(claims: str, tool_texts: list[str]) -> list[str]:
+def sourced_numbers(claims: str, tool_texts: list[str]) -> list[str]:
     """The numbers of a released answer found in this turn's tool results. The others passed the number check through
-    the question or the fixed facts in SYSTEM, so the demo page doesn't mark them as tool-verified."""
+    the question or the fixed facts in SYSTEM, so the demo page doesn't mark them as found in tool output."""
     missing = set(unsupported(claims, tool_texts))
     return sorted(set(numbers(LIST_MARKER.sub("", claims))) - missing)
 
@@ -251,7 +251,7 @@ def run(question: str, client, tracer, db, model: str | None = None, use_cache: 
             # text: body + sources footer (evals, CLI); body + sources: the same, structured, for the demo page
             yield {"type": "answer", "conversation_id": cid, "text": shown + sources_footer(shown, used), "body": shown,
                    "sources": source_list(used), "cost_usd": round(total, 6), "citations": len(used),
-                   "verified": verified_numbers(REF.sub("", shown), sources[2:]),
+                   "sourced": sourced_numbers(REF.sub("", shown), sources[2:]),
                    "players": forecast_players(shown, seen)}
             return
         action, feedback = "blocked" if retried else "retried", []

@@ -1,7 +1,7 @@
 // Demo page wiring: the question form, the /ask stream, the scouting report (player file, notes, research log, stamp)
 // and the limit messages.
 import {
-  TOOL_LABELS, WAKE_TEXT, answerFooter, checkSummary, formatDate, limitMessage, questionProblem, renderBody,
+  TOOL_LABELS, WAKE_TEXT, answerFooter, formatDate, limitMessage, questionProblem, renderBody,
   renderPlayers, renderSources, renderStep, sseParser, stamp, wakeWatch,
 } from "./render.mjs";
 
@@ -67,7 +67,7 @@ function showAnswer(event) {
   answer.replaceChildren();
   const body = document.createElement("div");
   body.className = "body";
-  const count = renderBody(document, body, event.body ?? event.text, new Set(event.verified));
+  const count = renderBody(document, body, event.body ?? event.text, new Set(event.sourced));
   answer.appendChild(body);
   if (event.sources?.length) {
     addParagraph(answer, "sources-title", "Sources (Wikipedia, public text, not model output)");
@@ -75,11 +75,10 @@ function showAnswer(event) {
     addParagraph(answer, "fine", "Wikipedia text is available under CC BY-SA 4.0.");
   }
   if (event.notice) addParagraph(answer, "fine notice", event.notice);
-  const summary = checkSummary(count);
   stamp(document, $("stamp"), count);
-  $("stamp").hidden = !summary;
+  $("stamp").hidden = !count.sourced;
   if (!steps.children.length) addStep({ title: "No tools needed", done: true });
-  if (summary) addStep({ title: "Checked every number", detail: `${count.verified} of ${count.total} found in the tool results`, done: true });
+  if (count.sourced) addStep({ title: "Checked every number", detail: `${count.sourced} of ${count.total} found in the tool results`, done: true });
   $("cost").textContent = answerFooter(event.cost_usd, seconds);
   notes.hidden = false;
   fillIn($("stamp"));

@@ -16,7 +16,7 @@
   --ink: #1B2A42;           /* 12.3 on paper */
   --ink-dim: #4C5870;       /* 6.1 on paper */
   --rule: #C9BDA4;          /* lines only */
-  --ok: #1D6144;            /* verified numbers and the stamp: 6.3 on paper */
+  --ok: #1D6144;            /* numbers found in tool output, and the stamp: 6.3 on paper */
   --red: #A63A28;           /* the forecast marker and the position spot: marks only */
   --tag: #F0C75E;           /* the forecast tag: ink on it 9.0 */
   --band: #C68F62;

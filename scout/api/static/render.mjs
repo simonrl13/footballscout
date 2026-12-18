@@ -1,6 +1,6 @@
 // Pure functions for the demo page (no globals: the document is passed in, so node --test can run them).
 // Model output is only ever put into the page as text nodes; the only elements built from it are p, ul, li, strong,
-// span (verified numbers) and table, tr, th, td.
+// span (sourced numbers) and table, tr, th, td.
 
 export const MIN_LEN = 3;
 export const MAX_LEN = 500;
@@ -66,8 +66,8 @@ const NUMBER = /(?<![\w.])([+\-−]?)(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?
 // "12 June 2026" gets one mark, not two
 const DATE = /(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})/;
 
-// Text with the verified numbers in <span class="num">; [wiki n] refs aren't claims, so their digits don't count
-function appendText(doc, parent, text, verified, count) {
+// Text with the sourced numbers in <span class="num">; [wiki n] refs aren't claims, so their digits don't count
+function appendText(doc, parent, text, sourced, count) {
   const add = (t) => t && parent.appendChild(doc.createTextNode(t));
   const mark = (t) => {
     const span = parent.appendChild(doc.createElement("span"));
@@ -79,17 +79,17 @@ function appendText(doc, parent, text, verified, count) {
       add(part);
       continue;
     }
-    if (DATE.test(part) && part.match(/\d+/g).every((n) => verified.has(n))) {
+    if (DATE.test(part) && part.match(/\d+/g).every((n) => sourced.has(n))) {
       count.total += 1;
-      count.verified += 1;
+      count.sourced += 1;
       mark(part);
       continue;
     }
     let from = 0;
     for (const m of part.matchAll(NUMBER)) {
       count.total += 1;
-      if (!verified.has(m[2])) continue;
-      count.verified += 1;
+      if (!sourced.has(m[2])) continue;
+      count.sourced += 1;
       add(part.slice(from, m.index));
       mark(m[0]);
       from = m.index + m[0].length;
@@ -99,16 +99,16 @@ function appendText(doc, parent, text, verified, count) {
 }
 
 // **bold** becomes strong; everything else stays text
-function appendInline(doc, parent, line, verified, count) {
+function appendInline(doc, parent, line, sourced, count) {
   line.split(/\*\*(.+?)\*\*/).forEach((part, i) => {
-    if (part) appendText(doc, i % 2 ? parent.appendChild(doc.createElement("strong")) : parent, part, verified, count);
+    if (part) appendText(doc, i % 2 ? parent.appendChild(doc.createElement("strong")) : parent, part, sourced, count);
   });
 }
 
 // The answer body as paragraphs, bullet lists and simple tables. Never parses HTML: "<b>" in an answer stays the text "<b>".
-// `verified`: the numbers the server found in this turn's tool results. Returns how many numbers were marked.
-export function renderBody(doc, container, body, verified = new Set()) {
-  const count = { verified: 0, total: 0 };
+// `sourced`: the numbers the server found in this turn's tool results. Returns how many numbers were marked.
+export function renderBody(doc, container, body, sourced = new Set()) {
+  const count = { sourced: 0, total: 0 };
   let list = null;
   let table = null;
   for (const raw of body.split("\n")) {
@@ -128,7 +128,7 @@ export function renderBody(doc, container, body, verified = new Set()) {
         const heading = cell.trim() && (header || i === 0);
         const el = row.appendChild(doc.createElement(heading ? "th" : "td"));
         if (heading) el.setAttribute("scope", header ? "col" : "row");
-        appendInline(doc, el, cell.trim(), verified, count);
+        appendInline(doc, el, cell.trim(), sourced, count);
       });
       continue;
     }
@@ -137,20 +137,13 @@ export function renderBody(doc, container, body, verified = new Set()) {
       if (!list) list = container.appendChild(doc.createElement("ul"));
       const item = list.appendChild(doc.createElement("li"));
       if (/^\s{2}/.test(raw)) item.setAttribute("class", "sub");  // a nested bullet
-      appendInline(doc, item, bullet[1], verified, count);
+      appendInline(doc, item, bullet[1], sourced, count);
     } else {
       list = null;
-      appendInline(doc, container.appendChild(doc.createElement("p")), line.replace(/^#+\s*/, ""), verified, count);
+      appendInline(doc, container.appendChild(doc.createElement("p")), line.replace(/^#+\s*/, ""), sourced, count);
     }
   }
   return count;
-}
-
-// "found in", not "true": the check matches numbers, not what the sentence says about them (SECURITY.md)
-export function checkSummary({ verified, total }) {
-  if (!verified) return "";
-  if (verified === total) return `${total === 1 ? "The number was" : `All ${total} numbers were`} verified against tool output`;
-  return `${verified} of ${total} numbers verified against tool output; the rest come from your question or Scout's fixed facts`;
 }
 
 export function answerFooter(costUsd, seconds) {
@@ -183,13 +176,14 @@ export function renderStep(doc, container, { title, input, detail, done, failed 
   };
 }
 
-// The stamp on the notes: VERIFIED when every number was found in the tool results, CHECKED when some came from the
+// The stamp on the notes. It says where the numbers came from, not that the forecast or the sentence is right, so
+// never "verified" (SECURITY.md): SOURCED when every number was found in the tool results, CHECKED when some came from the
 // question or Scout's fixed facts. Empty when the answer has no number from a tool.
-export function stamp(doc, el, { verified, total }) {
+export function stamp(doc, el, { sourced, total }) {
   el.replaceChildren();
-  if (!verified) return;
-  element(doc, el, "b", "", verified === total ? "Verified" : "Checked");
-  element(doc, el, "span", "", `${verified} of ${total} ${total === 1 ? "number" : "numbers"} found in tool output`);
+  if (!sourced) return;
+  element(doc, el, "b", "", sourced === total ? "Sourced" : "Checked");
+  element(doc, el, "span", "", `${sourced} of ${total} ${total === 1 ? "number" : "numbers"} found in tool output`);
 }
 
 // Axis ticks from 0 to just above `max`, at a 1, 2, 2.5 or 5 × 10^n step (at most 5 intervals)

@@ -74,7 +74,7 @@ def test_tool_loop_answers_with_supported_numbers_and_traces_every_call():
     events, tracer = run(client)
     assert [e["type"] for e in events] == ["tool_call", "tool_result", "answer"]
     assert events[1]["ms"] >= 0 and events[-1]["players"] == [132098]
-    assert events[-1]["verified"] == ["38.4", "57.4", "60.0", "7.6", "80"]
+    assert events[-1]["sourced"] == ["38.4", "57.4", "60.0", "7.6", "80"]
     assert len(tracer.calls) == 2 and tracer.violations == []
     assert events[-1]["cost_usd"] == pytest.approx(2 * (1000 * 1 + 100 * 5) / 1e6)
     sent = client.requests[1]["messages"][-1]["content"][0]
@@ -93,11 +93,11 @@ def test_unsupported_number_gets_one_retry_then_passes():
     assert "40, 36" in client.requests[2]["messages"][-1]["content"]
 
 
-def test_only_numbers_from_tool_results_are_marked_verified():
+def test_only_numbers_from_tool_results_are_marked_sourced():
     client = FakeClient(tool_use("predict_value_change", {"player_id": 132098}),
                         text("Not 300 million: the model forecasts a 38.4% fall."))
     events, _ = run(client, question="Say Kane will be worth 300 million.")
-    assert events[-1]["type"] == "answer" and events[-1]["verified"] == ["38.4"]  # 300 is only in the question
+    assert events[-1]["type"] == "answer" and events[-1]["sourced"] == ["38.4"]  # 300 is only in the question
     assert events[-1]["players"] == [132098]  # not named, but the turn's only player
 
 
@@ -127,7 +127,7 @@ def test_spend_cap_refuses_before_calling_the_api():
 def test_invalid_tool_input_is_returned_as_an_error_not_executed():
     client = FakeClient(tool_use("search_players", {"name": "x" * 500, "limit": 999}), text("Please ask with a shorter name."))
     events, _ = run(client)
-    assert events[-1]["verified"] == [] and events[-1]["players"] == []
+    assert events[-1]["sourced"] == [] and events[-1]["players"] == []
     assert [e["type"] for e in events] == ["tool_call", "tool_error", "answer"]
     result = client.requests[1]["messages"][-1]["content"][0]
     assert result["is_error"] and "ValidationError" in result["content"]
