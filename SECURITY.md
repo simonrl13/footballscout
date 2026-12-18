@@ -202,10 +202,12 @@ instance recycling.
      longer stops it when the trial ends (about 2027-01-14 per the console; the trial credit expires then). Expected cost
      at demo traffic: about zero, inside the monthly free tier (180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million
      requests on Cloud Run; 0.5 GB in Artifact Registry; 6 secret versions).
-     - **Cloud Run spend cap, R$25 per month** (owner's setup, PLAN.md; not confirmed yet): Google pauses the service
-       until the next month or until the owner lifts the cap. It counts usage before the free tier and credits, isn't
-       instant (usage above it while it takes effect is billed), and covers Cloud Run only.
-     - **R$5 per month budget for the whole project: alerts only**, it stops nothing.
+     - **Spend cap, R$5 per month** ("scout-demo limite", on the project; active, confirmed by the owner in the console on
+       2026-12-18, about R$0.29 used that month): Google pauses the service until the next month or until the owner lifts
+       the cap. Per Google's docs it counts usage before the free tier and credits and isn't instant, so usage above it
+       while it takes effect is billed.
+     - **Alerts at 50%, 90% and 100% of R$5 per month** ("scout-demo alertas", confirmed the same day; credits excluded,
+       so it shows real spend). Alerts only, it stops nothing.
      - Without the cap, a flood of the free endpoints keeping both instances busy all month would cost about US$126;
        the app cap doesn't cover that (it counts model calls only).
      - Trade-off: a flood can take the demo offline for the rest of the month. The cap bounds cost, not availability.
