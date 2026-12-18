@@ -999,9 +999,8 @@ changed in `uv.lock`; `pip-audit` is clean on the runtime set and on all groups,
   The trial's end date was about 2027-01-14 per the console, not 2027-01-01 as recorded on 2026-10-21.
 - **Why:** expected cost at demo traffic is about zero (free tier). The risk is a flood of the free endpoints: about
   US$126 a month with both instances always busy, which the US$0.50/day app cap doesn't cover.
-- **Limits (confirmed by the owner 2026-12-18):** R$5/month spend cap on the project (pauses the service; counts usage
-  before the free tier) and R$5/month alerts; unchanged app cap and Anthropic limit. An R$25 cap was planned and dropped,
-  because the R$5 one already existed.
+- **Limits (confirmed by the owner 2026-12-18):** R$25/month spend cap on the project (raised from R$5; pauses the service;
+  counts usage before the free tier) and R$5/month alerts; unchanged app cap and Anthropic limit.
 
 ---
 

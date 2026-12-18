@@ -399,10 +399,13 @@ limit **$10/month** (owner, Anthropic Console), GCP budget alert at **$1** (owne
   - [x] **Decided 2026-12-17 (owner): the live demo stays up, with no end date.** Billing account upgraded to paid the
     same day, with hard caps. The trial would have ended about 2027-01-14 per the console (not 2027-01-01, as written
     here before). Kept: the US$0.50/day app cap and the US$10/month Anthropic limit.
-  - [x] Owner, in the console (confirmed 2026-12-18): R$5/month spend cap and R$5/month alerts at 50/90/100% on the
-    project. Both already existed, so the planned R$25 cap was dropped.
-  - [ ] Owner, in Cloud Shell: Artifact Registry cleanup policy (last 2 deploys and the live image); old Cloud Run
-    revisions deleted; old secret versions disabled, with a cold-start check.
+  - [x] Owner, in the console (confirmed 2026-12-18): R$25/month spend cap (raised from R$5) and R$5/month alerts at
+    50/90/100%, credits excluded, on the project.
+  - [x] Owner, in Cloud Shell (2026-12-18): Artifact Registry cleanup policy active (last 2 deploys and the live image;
+    21 of 27 image versions due for deletion); Cloud Run revisions 1–13 deleted; no old secret versions left to disable;
+    cold-start check passed on `scout-00016-liz`. Smoke set on that revision: 5/5
+    (`reports/m7_smoke_2026-12-18_90049ec_rev16.md`). The check's `COLD_START_CHECK` env var goes away at the next deploy
+    (`--set-env-vars` in deploy.yml replaces all env vars).
 
 ### M8: keyword vs vector vs hybrid retrieval (plan approved 2026-10-29; branch `m8/hybrid-retrieval`)
 
