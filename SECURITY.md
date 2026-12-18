@@ -198,9 +198,22 @@ instance recycling.
      concurrency 20) × about US$0.003 for a worst-case call (10k input + 4,096 output tokens on `claude-haiku-5-5`)
      ≈ US$0.12.
   2. **Anthropic workspace limit, US$10 per month**: a hard stop on Anthropic's side.
-  3. **GCP budgets (R$5) only send alerts.** There is no hard GCP spend limit beyond the trial credit. The trial ends
-     on 2027-01-01; when it ends or the credit runs out, Google stops the resources and charges nothing, so the
-     service goes down (PLAN.md: decision due 2026-12-15).
+  3. **Google Cloud: paid billing account since 2026-12-17**, so the demo stays live with no end date and Google no
+     longer stops it when the trial ends (about 2027-01-14 per the console; the trial credit expires then). Expected cost
+     at demo traffic: about zero, inside the monthly free tier (180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million
+     requests on Cloud Run; 0.5 GB in Artifact Registry; 6 secret versions).
+     - **Spend cap, R$25 per month** ("scout-demo limite", on the project; raised from R$5 by the owner on 2026-12-18,
+       about R$0.29 used that month): Google pauses the service until the next month or until the owner lifts
+       the cap. Per Google's docs it counts usage before the free tier and credits and isn't instant, so usage above it
+       while it takes effect is billed.
+     - **Alerts at 50%, 90% and 100% of R$5 per month** ("scout-demo alertas", confirmed the same day; credits excluded,
+       so it shows real spend). Alerts only, it stops nothing.
+     - Without the cap, a flood of the free endpoints keeping both instances busy all month would cost about US$126;
+       the app cap doesn't cover that (it counts model calls only).
+     - Trade-off: a flood can take the demo offline for the rest of the month. The cap bounds cost, not availability.
+     - **Cleanup (owner, Cloud Shell, 2026-12-18):** Cloud Run revisions 1–13 deleted; 14, 15 and 16 (live) kept.
+       An Artifact Registry policy keeps the live image and the last 2 deploys and deletes the rest. Each of the four
+       secrets has one enabled version, referenced as `latest`; a cold start of revision 16 read all four.
 - **Data:** the demo database holds the 2,649 demo players, 37,375 Wikipedia passages and revision metadata; no raw
   Kaggle tables and no full Wikipedia revisions.
 
